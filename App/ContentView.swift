@@ -49,6 +49,16 @@ struct ContentView: View {
                         .disabled(model.busy || model.containerPath.isEmpty)
                     Button("回滚到最近快照", role: .destructive) { model.rollback() }
                         .disabled(model.busy || model.containerPath.isEmpty)
+                    Button("生成脱敏 JSON 诊断报告") { model.exportDiagnostics() }
+                        .disabled(model.busy || model.containerPath.isEmpty)
+                    if let report = model.exportedReport {
+                        ShareLink(item: report) {
+                            Label("分享 / 存储诊断报告", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    if let error = model.exportError {
+                        Text("导出失败：\(error)").font(.caption).foregroundStyle(.red)
+                    }
                     Text(model.summary)
                         .font(.caption)
                         .foregroundStyle(.secondary)
