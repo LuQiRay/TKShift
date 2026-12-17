@@ -65,8 +65,13 @@ jobs:
         run: |
           brew install ldid xz
           export THEOS="$HOME/theos"
+          rm -rf "$THEOS"
           git clone --depth 1 --recursive https://github.com/theos/theos.git "$THEOS"
-          git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          mkdir -p "$THEOS/sdks"
+          curl -fsSL -o "$RUNNER_TEMP/iPhoneOS16.5.sdk.tar.xz" \
+            https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz
+          tar -xJf "$RUNNER_TEMP/iPhoneOS16.5.sdk.tar.xz" -C "$THEOS/sdks"
+          ls "$THEOS/sdks"
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
 
       - name: Build TKShiftHook.dylib
