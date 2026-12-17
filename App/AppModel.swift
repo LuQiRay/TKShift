@@ -8,6 +8,7 @@ final class AppModel: ObservableObject {
     @Published var containerPath = ""
     @Published var profileIndex = 0
     @Published var hits: [ScanHit] = []
+    @Published var selectedIDs: Set<UUID> = []
     @Published var summary = "未扫描"
     @Published var busy = false
     @Published var locked = false
@@ -88,6 +89,7 @@ final class AppModel: ObservableObject {
             scannedFiles = 0
             scanNotes = []
             exportedReport = nil
+            selectedIDs = []
             summary = "已定位容器"
             append("命中容器: \(first)")
             if found.count > 1 {
@@ -112,12 +114,52 @@ final class AppModel: ObservableObject {
         scanNotes = result.notes
         exportedReport = nil
         hits = result.hits.sorted { ($0.rel, $0.key) < ($1.rel, $1.key) }
+        selectedIDs = Set(hits.filter { $0.patchable && $0.isCore }.map { $0.id })
         let patchable = hits.filter { $0.patchable }.count
-        summary = "扫描 \(result.scannedFiles) 个文件，命中 \(hits.count) 键（可自动 patch \(patchable)）"
+        let core = hits.filter { $0.patchable && $0.isCore }.count
+        summary = "扫描 \(result.scannedFiles) 个文件，命中 \(hits.count) 键（可改 \(patchable)，核心 \(core)，默认勾选核心）"
         append(summary)
         for n in result.notes.prefix(10) {
             append("note: \(n)")
         }
+    }
+
+    // MARK: - 单键勾选
+
+    func isSelected(_ hit: ScanHit) -> Bool {
+        return hit.patchable && selectedIDs.contains(hit.id)
+    }
+
+    func toggle(_ hit: ScanHit) {
+        guard hit.patchable else { return }
+        if selectedIDs.contains(hit.id) {
+            selectedIDs.remove(hit.id)
+        } else {
+            selectedIDs.insert(hit.id)
+        }
+    }
+
+    func selectCoreOnly() {
+        selectedIDs = Set(hits.filter { $0.patchable && $0.isCore }.map { $0.id })
+        append("已勾选核心业务键 \(selectedIDs.count) 个")
+    }
+
+    func selectAllPatchable() {
+        selectedIDs = Set(hits.filter { $0.patchable }.map { $0.id })
+        append("已勾选全部可改键 \(selectedIDs.count) 个")
+    }
+
+    func clearSelection() {
+        selectedIDs = []
+        append("已清空勾选")
+    }
+
+    var selectedCount: Int {
+        return hits.filter { $0.patchable && selectedIDs.contains($0.id) }.count
+    }
+
+    func previewValue(_ hit: ScanHit) -> String {
+        return KeyMatcher.replacement(for: hit.kind, currentValue: hit.value, profile: profile)
     }
 
     func applyPatch() {
@@ -126,12 +168,13 @@ final class AppModel: ObservableObject {
             append("请先定位容器")
             return
         }
-        if lastHits.isEmpty {
-            scan()
+        guard !hits.isEmpty else {
+            append("请先扫描")
+            return
         }
-        let target = lastHits.filter { $0.patchable }
+        let target = hits.filter { $0.patchable && selectedIDs.contains($0.id) }
         guard !target.isEmpty else {
-            append("没有可 patch 的命中（MMKV 仅提示，需手动处理）")
+            append("未勾选任何可改键（在“命中键”里点左侧圆圈单独勾选）")
             return
         }
         busy = true
@@ -139,7 +182,7 @@ final class AppModel: ObservableObject {
         let report = patcher.apply(container: containerPath, bundleID: bundleID, profile: profile, hits: target)
         patchedFiles = report.patchedFiles
         for l in report.log { append(l) }
-        append("patch 完成 [\(profile.region)]：文件 \(report.patchedFiles.count)，键 \(report.patchedKeys)，失败 \(report.failures.count)")
+        append("patch 完成 [\(profile.region)]：所选 \(target.count) 键，文件 \(report.patchedFiles.count)，成功键 \(report.patchedKeys)，失败 \(report.failures.count)")
         for f in report.failures.prefix(10) {
             append("失败: \(f)")
         }

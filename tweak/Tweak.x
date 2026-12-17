@@ -4,6 +4,8 @@
 
 // 可选配置文件: /var/mobile/Library/Preferences/com.tkshift.hook.plist
 // 键: carrierName, iso, mcc, mnc, region, locale, language, timeZone, hideSim(bool)
+// hideSim=true: serviceSubscriberCellularProviders 返回空字典、subscriberCellularProvider 返回 nil、
+//               CTCarrier 各字段返回 nil、无蜂窝制式 —— TikTok 启动期读不到任何 SIM 信息。
 // 没有配置文件时默认 US / T-Mobile / 310-260。
 
 static NSDictionary *gCfg;
@@ -38,11 +40,12 @@ static BOOL HideSim(void) {
 // MARK: - SIM / 运营商
 
 %hook CTCarrier
-- (NSString *)carrierName       { return S(@"carrierName", @"T-Mobile"); }
-- (NSString *)isoCountryCode    { return S(@"iso", @"us"); }
-- (NSString *)mobileCountryCode { return S(@"mcc", @"310"); }
-- (NSString *)mobileNetworkCode { return S(@"mnc", @"260"); }
-- (BOOL)allowsVOIP              { return YES; }
+// hideSim=true 时不返回任何运营商字段（等价于“无 SIM”视角，阻止启动期拿到 SIM 画像）
+- (NSString *)carrierName       { return HideSim() ? nil : S(@"carrierName", @"T-Mobile"); }
+- (NSString *)isoCountryCode    { return HideSim() ? nil : S(@"iso", @"us"); }
+- (NSString *)mobileCountryCode { return HideSim() ? nil : S(@"mcc", @"310"); }
+- (NSString *)mobileNetworkCode { return HideSim() ? nil : S(@"mnc", @"260"); }
+- (BOOL)allowsVOIP              { return HideSim() ? NO : YES; }
 %end
 
 %hook CTTelephonyNetworkInfo

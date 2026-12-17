@@ -24,6 +24,11 @@ struct ScanHit: Identifiable {
     var valueColumn: String? = nil
     // plist / json 路径（嵌套）
     var path: [String] = []
+
+    /// 核心业务键：排除 AppsFlyer 归因缓存与 Heimdallr 遥测快照（仍可手动勾选）
+    var isCore: Bool {
+        return !(rel.contains("appsflyer-v1/") || rel.contains("apm.Heimdallr."))
+    }
 }
 
 struct ScanResult {

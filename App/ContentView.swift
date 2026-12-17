@@ -38,13 +38,16 @@ struct ContentView: View {
                     Text("MCC \(model.profile.sim.mobileCountryCode) / MNC \(model.profile.sim.mobileNetworkCode) / ISO \(model.profile.sim.isoCountryCode) / \(model.profile.locale) / \(model.profile.timeZone)")
                         .font(.system(.caption2, design: .monospaced))
                         .foregroundStyle(.secondary)
+                    Text("SIM 读取由系统 CoreTelephony 在运行时返回，容器 Patch 改不到；需用轨道 B（TKShiftHook.dylib，hideSim=true 返回空值）或拔掉 SIM 卡。")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
                 }
 
                 Section("4 · 操作") {
                     Button("扫描容器中的 region / SIM / locale 键") { model.scan() }
                         .disabled(model.busy || model.containerPath.isEmpty)
-                    Button("应用 Patch（快照 + 写回 + 校验）") { model.applyPatch() }
-                        .disabled(model.busy || model.containerPath.isEmpty)
+                    Button("应用所选 Patch（已选 \(model.selectedCount) 键）") { model.applyPatch() }
+                        .disabled(model.busy || model.containerPath.isEmpty || model.selectedCount == 0)
                     Button(model.locked ? "解除只读锁定" : "锁定为只读（防 TikTok 覆盖）") { model.toggleLock() }
                         .disabled(model.busy || model.containerPath.isEmpty)
                     Button("回滚到最近快照", role: .destructive) { model.rollback() }
@@ -64,21 +67,44 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Section("命中键") {
+                Section("命中键（逐键勾选，只改勾中的）") {
                     if model.hits.isEmpty {
                         Text("暂无").foregroundStyle(.secondary)
                     } else {
+                        HStack(spacing: 12) {
+                            Button("仅核心键") { model.selectCoreOnly() }
+                            Button("全选") { model.selectAllPatchable() }
+                            Button("清空") { model.clearSelection() }
+                            Spacer()
+                            Text("已选 \(model.selectedCount)/\(model.hits.filter { $0.patchable }.count)")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.borderless)
+                        .font(.caption)
                         ForEach(model.hits) { hit in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(hit.key)
-                                    .font(.system(.caption, design: .monospaced))
-                                Text("\(hit.value)  →  \(hit.kind.rawValue)\(hit.patchable ? "" : "（仅提示）")")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                Text(hit.rel)
-                                    .font(.system(.caption2, design: .monospaced))
-                                    .foregroundStyle(.tertiary)
+                            Button {
+                                model.toggle(hit)
+                            } label: {
+                                HStack(alignment: .top, spacing: 8) {
+                                    Image(systemName: model.isSelected(hit) ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(model.isSelected(hit) ? Color.accentColor : Color.secondary)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(hit.key)
+                                            .font(.system(.caption, design: .monospaced))
+                                            .foregroundStyle(.primary)
+                                        Text("\(hit.value)  →  \(hit.patchable ? model.previewValue(hit) : "仅提示")  [\(hit.kind.rawValue)]")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                        Text("\(hit.rel)  \(hit.isCore ? "核心" : "归因/遥测")")
+                                            .font(.system(.caption2, design: .monospaced))
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
                             }
+                            .buttonStyle(.plain)
+                            .disabled(hit.patchable == false)
                         }
                     }
                 }

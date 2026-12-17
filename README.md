@@ -55,7 +55,7 @@ bash scripts/package_unsigned_ipa.sh
 1. 打开 TKShift → **连接**（成功显示 `VoiceShortcuts.xpc 已连接`）。
 2. **定位 TikTok 容器**：默认 bundle id `com.zhiliaoapp.musically`（美区/国际版）；若找不到，改成你设备上 TikTok 的实际 bundle id 再点一次。
 3. 选 **Profile**（US/JP/KR/GB/SG/DE/FR/CA/AU，内置 MCC/MNC/ISO/carrier/locale/timezone）。
-4. 先 **强制关闭 TikTok** → 点「扫描」看命中键 → 点「应用 Patch」。
+4. 先 **强制关闭 TikTok** → 点「扫描」→ 在「命中键」里逐键勾选（默认只勾核心业务键，AppsFlyer 归因缓存 / Heimdallr 遥测快照标为“归因/遥测”不默认勾选，可手动勾）→ 点「应用所选 Patch」。每个键会显示 `旧值 → 新值`，只改勾中的键。
 5. 可选：点「锁定为只读」防止 TikTok 启动后用真值覆盖（如遇闪退/回退，先「解除只读锁定」并回滚）。
 6. 启动 TikTok 验证：不黑屏、For You 出目标区内容、`Settings → Content preferences` 地区一致。
 7. 出问题：点「回滚到最近快照」→ 按 sha256 逐文件校验还原（快照在 App 的 `Documents/snapshots/<bundleID>/<时间戳>/`）。
@@ -69,7 +69,8 @@ bash scripts/package_unsigned_ipa.sh
 ```bash
 # 设备上写入 /var/mobile/Library/Preferences/com.tkshift.hook.plist
 # 键：carrierName iso mcc mnc region locale language timeZone hideSim(bool)
-# hideSim=true 时：serviceSubscriberCellularProviders 返回空字典，模拟“无 SIM”
+# hideSim=true 时：serviceSubscriberCellularProviders 返回空字典、subscriberCellularProvider 返回 nil、
+#                CTCarrier 各字段返回 nil、无蜂窝制式，模拟“无 SIM”（TikTok 启动期读不到任何 SIM 信息）
 ```
 
 注入与重签（需要**你自己的**解密版 TikTok.ipa，仓库不提供也不分发）：
@@ -95,7 +96,7 @@ Hook 覆盖：
 - `CTTelephonyNetworkInfo`：`serviceSubscriberCellularProviders`（无 SIM/飞行模式下也返回一张伪卡）、`subscriberCellularProvider`、`currentRadioAccessTechnology`、`serviceCurrentRadioAccessTechnology`
 - `NSLocale`：`currentLocale / autoupdatingCurrentLocale / preferredLanguages / countryCode / languageCode`
 - `NSTimeZone`：`systemTimeZone / localTimeZone`
-- `hideSim` 开关：让 TikTok 看到“无 SIM”环境（配合海外 IP 与本地 region 缓存）
+- `hideSim` 开关：让 TikTok 看到“无 SIM”环境（配合海外 IP 与本地 region 缓存）。注意：这是运行时屏蔽返回值，不是系统级阻止读取；容器 Patch / 沙箱 App 无法拦截别的 App 调 CoreTelephony，不注入时只能物理拔卡。
 
 ## 已知边界
 
