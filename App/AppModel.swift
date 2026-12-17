@@ -11,6 +11,10 @@ final class AppModel: ObservableObject {
     @Published var summary = "未扫描"
     @Published var busy = false
     @Published var locked = false
+    @Published var exportedReport: URL? = nil
+    @Published var exportError: String? = nil
+    @Published var scannedFiles = 0
+    @Published var scanNotes: [String] = []
 
     let profiles = Profile.all
     private let fs = Hotd0gFS.shared
@@ -81,6 +85,9 @@ final class AppModel: ObservableObject {
             containerPath = first
             lastHits = []
             hits = []
+            scannedFiles = 0
+            scanNotes = []
+            exportedReport = nil
             summary = "已定位容器"
             append("命中容器: \(first)")
             if found.count > 1 {
@@ -101,6 +108,9 @@ final class AppModel: ObservableObject {
         defer { busy = false }
         let result = KVScanner().scan(container: containerPath)
         lastHits = result.hits
+        scannedFiles = result.scannedFiles
+        scanNotes = result.notes
+        exportedReport = nil
         hits = result.hits.sorted { ($0.rel, $0.key) < ($1.rel, $1.key) }
         let patchable = hits.filter { $0.patchable }.count
         summary = "扫描 \(result.scannedFiles) 个文件，命中 \(hits.count) 键（可自动 patch \(patchable)）"
@@ -174,4 +184,30 @@ final class AppModel: ObservableObject {
             patchedFiles = []
         }
     }
+    /// Only export diagnostic metadata collected during the last scan.
+    func exportDiagnostics() {
+        guard !busy else { return }
+        guard !containerPath.isEmpty else {
+            append("请先定位并扫描容器")
+            return
+        }
+        busy = true
+        defer { busy = false }
+        do {
+            let info = DiagnosticExporter.Summary(
+                bundleID: bundleID,
+                scannedFiles: scannedFiles,
+                hits: hits,
+                notes: scanNotes,
+                containerFound: !containerPath.isEmpty
+            )
+            exportedReport = try DiagnosticExporter.export(info)
+            exportError = nil
+            append("诊断报告已生成（只包含脱敏元数据）：\(exportedReport?.lastPathComponent ?? "")")
+        } catch {
+            exportError = error.localizedDescription
+            append("导出失败：\(error.localizedDescription)")
+        }
+    }
+
 }
