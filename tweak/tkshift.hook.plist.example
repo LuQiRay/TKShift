@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>carrierName</key>
+	<string>T-Mobile</string>
+	<key>iso</key>
+	<string>us</string>
+	<key>mcc</key>
+	<string>310</string>
+	<key>mnc</key>
+	<string>260</string>
+	<key>region</key>
+	<string>US</string>
+	<key>locale</key>
+	<string>en_US</string>
+	<key>language</key>
+	<string>en</string>
+	<key>timeZone</key>
+	<string>America/New_York</string>
+	<key>hideSim</key>
+	<false/>
+</dict>
+</plist>

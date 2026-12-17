@@ -1,0 +1,88 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vendor Hotd0g shim
+        run: bash scripts/vendor_hotd0g.sh
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned app
+        run: |
+          set -o pipefail
+          xcodebuild -project TKShift.xcodeproj -scheme TKShift -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 80
+
+      - name: Package unsigned IPA
+        run: bash scripts/package_unsigned_ipa.sh
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TKShift-unsigned-ipa
+          path: out/TKShift-unsigned.ipa
+
+      - name: Publish rolling release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/TKShift-unsigned.ipa --clobber
+          else
+            gh release create "$TAG" out/TKShift-unsigned.ipa \
+              --title "TKShift unsigned IPA ${TAG}" \
+              --notes "CI 自动构建的未签名 IPA。安装前需自行签名（Sideloadly / AltStore / TrollStore）。" \
+              --target "${GITHUB_SHA}" || echo "::warning::release publish skipped (token permission?)"
+          fi
+
+  tweak:
+    runs-on: macos-15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Theos
+        run: |
+          brew install ldid xz
+          export THEOS="$HOME/theos"
+          git clone --depth 1 --recursive https://github.com/theos/theos.git "$THEOS"
+          git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+
+      - name: Build TKShiftHook.dylib
+        run: make -C tweak DEBUG=0 FINALPACKAGE=1
+
+      - name: Collect artifact
+        run: |
+          mkdir -p out
+          DYL="$(find tweak/.theos -name 'TKShiftHook.dylib' | head -n 1)"
+          test -n "$DYL"
+          cp "$DYL" out/TKShiftHook.dylib
+          cp tweak/TKShiftHook.plist out/TKShiftHook.plist
+          cp tweak/tkshift.hook.plist.example out/tkshift.hook.plist.example
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TKShiftHook-dylib
+          path: out/

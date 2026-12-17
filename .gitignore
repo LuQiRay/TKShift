@@ -1,0 +1,15 @@
+# Hotd0g shim is vendored at build time by scripts/vendor_hotd0g.sh (GPL-3.0, lostfnm/hotd0g)
+App/Hotd0g/Hotd0gShim.h
+App/Hotd0g/Hotd0gShim.m
+
+# build artifacts
+build/
+out/
+*.xcodeproj
+DerivedData/
+tweak/.theos/
+tweak/packages/
+.DS_Store
+
+# vendored license copy
+App/Hotd0g/LICENSE-hotd0g

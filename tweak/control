@@ -1,0 +1,9 @@
+Package: com.tkshift.hook
+Name: TKShiftHook
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: Runtime SIM / region / locale spoof hook for TikTok (TKShift track B)
+Maintainer: LuQiRay
+Author: LuQiRay
+Section: Tweaks
+Depends: mobilesubstrate
